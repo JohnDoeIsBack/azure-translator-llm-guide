@@ -4,6 +4,8 @@
 **Scope:** Text Translation (`/translate`) only — transliterate excluded
 
 > **Why this guide exists:** The official Microsoft documentation has significant gaps for the LLM-based translation workflow. It tells you to use a Foundry resource but only shows the global endpoint, which doesn't authenticate with Foundry keys. The resource-specific endpoint path (`/translator/text/translate`) is not documented in the preview API pages. This guide fills those gaps with tested, working examples.
+>
+> **Prefer Python over curl?** See [`translator.py`](translator.py) — a ready-to-run Python script with all 16 examples below as callable functions, an interactive menu, and automatic NMT/LLM engine detection from the response.
 
 ---
 
@@ -22,6 +24,7 @@
 - [Service Limits](#service-limits)
 - [Migration from v3.0 — Breaking Changes](#migration-from-v30--breaking-changes)
 - [Example curl Commands](#example-curl-commands)
+- [Python Script (translator.py)](#python-script-translatorpy)
 - [Endpoint + Key Compatibility Matrix](#endpoint--key-compatibility-matrix)
 - [Troubleshooting and Gotchas](#troubleshooting-and-gotchas)
 - [Notes](#notes)
@@ -490,6 +493,57 @@ curl -X POST "$ENDPOINT" \
   -H "Authorization: Bearer <ENTRA_TOKEN>" \
   -d '{"inputs":[{"text":"Hello","language":"en","targets":[{"language":"es","deploymentName":"gpt-4o-newtest"}]}]}'
 ```
+
+---
+
+## Python Script (translator.py)
+
+If you prefer Python over curl, [`translator.py`](translator.py) provides all 16 examples above as ready-to-run functions.
+
+### Setup
+
+```bash
+pip install requests python-dotenv
+```
+
+Create a `.env` file (or copy `.env.example`):
+
+```env
+AZURE_TRANSLATOR_ENDPOINT="https://<your-resource>.cognitiveservices.azure.com"
+AZURE_TRANSLATOR_KEY="<your-foundry-resource-key>"
+AZURE_DEPLOYMENT_NAME="gpt-4o-newtest"
+AZURE_LOCATION="eastus2"
+```
+
+### Usage
+
+```bash
+python translator.py          # Interactive menu — pick any example
+python translator.py all      # Run all 16 examples sequentially
+python translator.py 3        # Run a specific example (e.g. #3: Tone + Gender)
+```
+
+### What's included
+
+| # | Example | Engine |
+|---|---------|--------|
+| 1 | Basic NMT translation | NMT |
+| 2 | LLM via `deploymentName` | LLM |
+| 3 | Tone + Gender | LLM |
+| 4–7 | Profanity handling (NoAction, Asterisk, Tag, Deleted) | LLM |
+| 8 | Auto-detect source language | LLM |
+| 9 | Multi-target (one text → multiple languages) | LLM |
+| 10 | Multi-input (batch texts in one call) | LLM |
+| 11 | HTML text type | LLM |
+| 12 | Adaptive translation (reference pairs) | LLM |
+| 13 | Kitchen sink (all options combined) | LLM |
+| 14 | NMT vs LLM side-by-side comparison | Both |
+| 15 | Bearer token authentication | LLM |
+| 16 | Mixed NMT + LLM targets in one call | Both |
+
+The script auto-detects which engine handled each response — if the response contains `sourceCharacters` it was NMT, if it contains `instructionTokens`/`sourceTokens`/`responseTokens`/`targetTokens` it was LLM.
+
+> You can also `import translator` and call the functions directly (e.g. `translator.translate(...)`) to integrate into your own code.
 
 ---
 
