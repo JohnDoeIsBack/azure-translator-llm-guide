@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Azure Translator</title>
+<style>
+/* ── Reset & Variables ──────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:          #f5f5f5;
+  --surface:     #ffffff;
+  --border:      #e0e0e0;
+  --text:        #1a1a2e;
+  --text-dim:    #6b7280;
+  --accent:      #0d6efd;
+  --accent-hover:#0b5ed7;
+  --tag-bg:      #e8f0fe;
+  --tag-text:    #1967d2;
+  --input-bg:    #ffffff;
+  --meta-bg:     #f8f9fa;
+  --radius:      12px;
+  --shadow:      0 2px 12px rgba(0,0,0,.08);
+  --font:        'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+[data-theme="dark"] {
+  --bg:          #0f0f1a;
+  --surface:     #1a1a2e;
+  --border:      #2d2d44;
+  --text:        #e4e4e7;
+  --text-dim:    #9ca3af;
+  --accent:      #5b9aff;
+  --accent-hover:#4a89ee;
+  --tag-bg:      #1e2a4a;
+  --tag-text:    #7db4ff;
+  --input-bg:    #16162b;
+  --meta-bg:     #12122a;
+  --shadow:      0 2px 12px rgba(0,0,0,.3);
+}
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  transition: background .3s, color .3s;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────── */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.logo {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -.5px;
+}
+.logo span { color: var(--accent); }
+
+.header-actions { display: flex; gap: 8px; align-items: center; }
+
+/* ── Theme toggle ───────────────────────────────────────────────────── */
+.theme-btn {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 18px;
+  color: var(--text);
+  transition: border-color .2s;
+}
+.theme-btn:hover { border-color: var(--accent); }
+
+/* ── Main container ─────────────────────────────────────────────────── */
+.container {
+  max-width: 1200px;
+  margin: 24px auto;
+  padding: 0 16px;
+}
+
+/* ── Translator card ────────────────────────────────────────────────── */
+.translator {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+/* ── Language bar ───────────────────────────────────────────────────── */
+.lang-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+  gap: 12px;
+}
+
+.lang-select-wrap {
+  position: relative;
+}
+
+.lang-select {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 32px;
+}
+.lang-select:focus { border-color: var(--accent); }
+
+/* Dropdown arrow */
+.lang-select-wrap::after {
+  content: "\25BC";
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.swap-btn {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: var(--text-dim);
+  transition: all .2s;
+  flex-shrink: 0;
+}
+.swap-btn:hover { border-color: var(--accent); color: var(--accent); transform: rotate(180deg); }
+
+/* ── Panels ─────────────────────────────────────────────────────────── */
+.panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 280px;
+}
+
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-source { border-right: 1px solid var(--border); }
+
+.panel textarea,
+.panel .output-text {
+  flex: 1;
+  padding: 20px;
+  padding-bottom: 48px;
+  font-family: var(--font);
+  font-size: 18px;
+  line-height: 1.6;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--text);
+}
+
+.panel textarea::placeholder { color: var(--text-dim); }
+
+.output-text {
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  min-height: 280px;
+}
+
+.output-text.loading {
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+/* ── Clear button ──────────────────────────────────────────────────── */
+.clear-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: var(--meta-bg);
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 18px;
+  color: var(--text-dim);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  transition: background .15s;
+}
+.clear-btn.visible { display: flex; }
+.clear-btn:hover { background: var(--border); }
+
+/* ── Panel footer ──────────────────────────────────────────────────── */
+.panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-dim);
+  background: var(--meta-bg);
+  min-height: 40px;
+}
+
+.copy-btn {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 12px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-dim);
+  transition: all .15s;
+}
+.copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ── Controls bar ──────────────────────────────────────────────────── */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--meta-bg);
+  flex-wrap: wrap;
+}
+
+.control-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.control-group label {
+  font-weight: 600;
+  color: var(--text-dim);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+
+.control-group select {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  outline: none;
+}
+.control-group select:focus { border-color: var(--accent); }
+
+/* ── Engine badge ──────────────────────────────────────────────────── */
+.engine-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .3px;
+}
+.engine-badge.nmt  { background: #dcfce7; color: #166534; }
+.engine-badge.llm  { background: #e0e7ff; color: #3730a3; }
+
+[data-theme="dark"] .engine-badge.nmt { background: #14532d; color: #86efac; }
+[data-theme="dark"] .engine-badge.llm { background: #312e81; color: #a5b4fc; }
+
+/* ── Meta info line ────────────────────────────────────────────────── */
+.meta {
+  font-size: 11px;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── Responsive ────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .panels { grid-template-columns: 1fr; }
+  .panel-source { border-right: none; border-bottom: 1px solid var(--border); }
+  .lang-bar { grid-template-columns: 1fr auto 1fr; }
+  .panel textarea, .output-text { font-size: 16px; min-height: 180px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── Header ─────────────────────────────────────────────────────── -->
+<header>
+  <div class="logo">Azure <span>Translator</span></div>
+  <div class="header-actions">
+    <button class="theme-btn" id="themeToggle" title="Toggle theme">&#9790;</button>
+  </div>
+</header>
+
+<!-- ── Main ───────────────────────────────────────────────────────── -->
+<div class="container">
+  <div class="translator">
+
+    <!-- Language bar -->
+    <div class="lang-bar">
+      <div class="lang-select-wrap">
+        <select class="lang-select" id="sourceLangSelect"></select>
+      </div>
+
+      <button class="swap-btn" id="swapBtn" title="Swap languages">&#8646;</button>
+
+      <div class="lang-select-wrap">
+        <select class="lang-select" id="targetLangSelect"></select>
+      </div>
+    </div>
+
+    <!-- Panels -->
+    <div class="panels">
+      <!-- Source -->
+      <div class="panel panel-source">
+        <button class="clear-btn" id="clearBtn" title="Clear">&times;</button>
+        <textarea id="sourceText" placeholder="Type or paste text here..." autofocus></textarea>
+        <div class="panel-footer">
+          <span id="charCount">0 characters</span>
+          <span></span>
+        </div>
+      </div>
+
+      <!-- Target -->
+      <div class="panel panel-target">
+        <div class="output-text" id="outputText"></div>
+        <div class="panel-footer">
+          <div class="meta" id="metaInfo"></div>
+          <button class="copy-btn" id="copyBtn">Copy</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <div class="control-group">
+        <label>Engine</label>
+        <select id="engineSelect">
+          <option value="nmt">NMT (Neural)</option>
+          <option value="llm" selected>LLM (GPT-4o)</option>
+        </select>
+      </div>
+      <div class="control-group llm-only">
+        <label>Tone</label>
+        <select id="toneSelect">
+          <option value="">Auto</option>
+          <option value="formal">Formal</option>
+          <option value="informal">Informal</option>
+          <option value="neutral">Neutral</option>
+        </select>
+      </div>
+      <div class="control-group llm-only">
+        <label>Gender</label>
+        <select id="genderSelect">
+          <option value="">Auto</option>
+          <option value="female">Female</option>
+          <option value="male">Male</option>
+          <option value="neutral">Neutral</option>
+        </select>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── Script ─────────────────────────────────────────────────────── -->
+<script>
+(function () {
+  "use strict";
+
+  // ── All Azure Translator supported languages ────────────────────
+  // Sorted alphabetically by display name.
+  var LANGUAGES = [
+    {code:"af",name:"Afrikaans"},{code:"sq",name:"Albanian"},{code:"am",name:"Amharic"},
+    {code:"ar",name:"Arabic"},{code:"hy",name:"Armenian"},{code:"as",name:"Assamese"},
+    {code:"az",name:"Azerbaijani"},{code:"bn",name:"Bangla"},{code:"ba",name:"Bashkir"},
+    {code:"eu",name:"Basque"},{code:"bs",name:"Bosnian"},{code:"bg",name:"Bulgarian"},
+    {code:"yue",name:"Cantonese"},{code:"ca",name:"Catalan"},{code:"lzh",name:"Chinese (Literary)"},
+    {code:"zh-Hans",name:"Chinese (Simplified)"},{code:"zh-Hant",name:"Chinese (Traditional)"},
+    {code:"hr",name:"Croatian"},{code:"cs",name:"Czech"},{code:"da",name:"Danish"},
+    {code:"prs",name:"Dari"},{code:"dv",name:"Divehi"},{code:"nl",name:"Dutch"},
+    {code:"en",name:"English"},{code:"et",name:"Estonian"},{code:"fo",name:"Faroese"},
+    {code:"fj",name:"Fijian"},{code:"fil",name:"Filipino"},{code:"fi",name:"Finnish"},
+    {code:"fr",name:"French"},{code:"fr-ca",name:"French (Canada)"},{code:"gl",name:"Galician"},
+    {code:"ka",name:"Georgian"},{code:"de",name:"German"},{code:"el",name:"Greek"},
+    {code:"gu",name:"Gujarati"},{code:"ht",name:"Haitian Creole"},{code:"ha",name:"Hausa"},
+    {code:"he",name:"Hebrew"},{code:"hi",name:"Hindi"},{code:"mww",name:"Hmong Daw"},
+    {code:"hu",name:"Hungarian"},{code:"is",name:"Icelandic"},{code:"ig",name:"Igbo"},
+    {code:"id",name:"Indonesian"},{code:"ikt",name:"Inuinnaqtun"},{code:"iu",name:"Inuktitut"},
+    {code:"iu-Latn",name:"Inuktitut (Latin)"},{code:"ga",name:"Irish"},{code:"it",name:"Italian"},
+    {code:"ja",name:"Japanese"},{code:"kn",name:"Kannada"},{code:"kk",name:"Kazakh"},
+    {code:"km",name:"Khmer"},{code:"rw",name:"Kinyarwanda"},{code:"tlh-Latn",name:"Klingon (Latin)"},
+    {code:"ko",name:"Korean"},{code:"ku",name:"Kurdish (Central)"},{code:"kmr",name:"Kurdish (Northern)"},
+    {code:"ky",name:"Kyrgyz"},{code:"lo",name:"Lao"},{code:"lv",name:"Latvian"},
+    {code:"lt",name:"Lithuanian"},{code:"ln",name:"Lingala"},{code:"dsb",name:"Lower Sorbian"},
+    {code:"lg",name:"Luganda"},{code:"mk",name:"Macedonian"},{code:"mai",name:"Maithili"},
+    {code:"mg",name:"Malagasy"},{code:"ms",name:"Malay"},{code:"ml",name:"Malayalam"},
+    {code:"mt",name:"Maltese"},{code:"mi",name:"Maori"},{code:"mr",name:"Marathi"},
+    {code:"mn-Cyrl",name:"Mongolian (Cyrillic)"},{code:"mn-Mong",name:"Mongolian (Traditional)"},
+    {code:"my",name:"Myanmar (Burmese)"},{code:"ne",name:"Nepali"},{code:"nb",name:"Norwegian"},
+    {code:"nya",name:"Nyanja"},{code:"or",name:"Odia"},{code:"ps",name:"Pashto"},
+    {code:"fa",name:"Persian"},{code:"pl",name:"Polish"},{code:"pt",name:"Portuguese (Brazil)"},
+    {code:"pt-pt",name:"Portuguese (Portugal)"},{code:"pa",name:"Punjabi"},{code:"otq",name:"Queretaro Otomi"},
+    {code:"ro",name:"Romanian"},{code:"run",name:"Rundi"},{code:"ru",name:"Russian"},
+    {code:"sm",name:"Samoan"},{code:"sr-Cyrl",name:"Serbian (Cyrillic)"},{code:"sr-Latn",name:"Serbian (Latin)"},
+    {code:"st",name:"Sesotho"},{code:"nso",name:"Sesotho sa Leboa"},{code:"tn",name:"Setswana"},
+    {code:"sn",name:"Shona"},{code:"sd",name:"Sindhi"},{code:"si",name:"Sinhala"},
+    {code:"sk",name:"Slovak"},{code:"sl",name:"Slovenian"},{code:"so",name:"Somali"},
+    {code:"es",name:"Spanish"},{code:"sw",name:"Swahili"},{code:"sv",name:"Swedish"},
+    {code:"ty",name:"Tahitian"},{code:"ta",name:"Tamil"},{code:"tt",name:"Tatar"},
+    {code:"te",name:"Telugu"},{code:"th",name:"Thai"},{code:"bo",name:"Tibetan"},
+    {code:"ti",name:"Tigrinya"},{code:"to",name:"Tongan"},{code:"tr",name:"Turkish"},
+    {code:"tk",name:"Turkmen"},{code:"uk",name:"Ukrainian"},{code:"hsb",name:"Upper Sorbian"},
+    {code:"ur",name:"Urdu"},{code:"ug",name:"Uyghur"},{code:"uz",name:"Uzbek (Latin)"},
+    {code:"vi",name:"Vietnamese"},{code:"cy",name:"Welsh"},{code:"xh",name:"Xhosa"},
+    {code:"yo",name:"Yoruba"},{code:"yua",name:"Yucatec Maya"},{code:"zu",name:"Zulu"}
+  ];
+
+  // ── DOM refs ────────────────────────────────────────────────────
+  var sourceText     = document.getElementById("sourceText");
+  var outputText     = document.getElementById("outputText");
+  var charCount      = document.getElementById("charCount");
+  var metaInfo       = document.getElementById("metaInfo");
+  var clearBtn       = document.getElementById("clearBtn");
+  var copyBtn        = document.getElementById("copyBtn");
+  var swapBtn        = document.getElementById("swapBtn");
+  var themeToggle    = document.getElementById("themeToggle");
+  var engineSelect   = document.getElementById("engineSelect");
+  var toneSelect     = document.getElementById("toneSelect");
+  var genderSelect   = document.getElementById("genderSelect");
+  var sourceLangSel  = document.getElementById("sourceLangSelect");
+  var targetLangSel  = document.getElementById("targetLangSelect");
+  var llmControls    = document.querySelectorAll(".llm-only");
+
+  // ── State ───────────────────────────────────────────────────────
+  var debounceTimer = null;
+  var abortCtrl     = null;
+  var DEBOUNCE_MS   = 400;
+
+  // ── Populate language dropdowns ─────────────────────────────────
+  function populateDropdowns() {
+    // Source: add "Detect language" as first option
+    var detectOpt = document.createElement("option");
+    detectOpt.value = "";
+    detectOpt.textContent = "Detect language";
+    sourceLangSel.appendChild(detectOpt);
+
+    LANGUAGES.forEach(function (lang) {
+      var opt1 = document.createElement("option");
+      opt1.value = lang.code;
+      opt1.textContent = lang.name;
+      sourceLangSel.appendChild(opt1);
+
+      var opt2 = document.createElement("option");
+      opt2.value = lang.code;
+      opt2.textContent = lang.name;
+      targetLangSel.appendChild(opt2);
+    });
+
+    // Defaults
+    sourceLangSel.value = "";     // Detect
+    targetLangSel.value = "es";   // Spanish
+  }
+
+  populateDropdowns();
+
+  // ── Language change listeners ───────────────────────────────────
+  sourceLangSel.addEventListener("change", function () { triggerTranslate(); });
+  targetLangSel.addEventListener("change", function () { triggerTranslate(); });
+
+  // ── Swap ────────────────────────────────────────────────────────
+  swapBtn.addEventListener("click", function () {
+    var srcVal = sourceLangSel.value;
+    var tgtVal = targetLangSel.value;
+
+    // Can't swap if source is auto-detect
+    if (!srcVal) return;
+
+    sourceLangSel.value = tgtVal;
+    targetLangSel.value = srcVal;
+
+    // Swap text too if there's output
+    var outTxt = outputText.textContent;
+    if (outTxt) {
+      sourceText.value = outTxt;
+      outputText.textContent = "";
+    }
+    updateCharCount();
+    triggerTranslate();
+  });
+
+  // ── Clear ───────────────────────────────────────────────────────
+  clearBtn.addEventListener("click", function () {
+    sourceText.value = "";
+    outputText.textContent = "";
+    outputText.classList.remove("loading");
+    metaInfo.innerHTML = "";
+    updateCharCount();
+    sourceText.focus();
+  });
+
+  // ── Copy ────────────────────────────────────────────────────────
+  copyBtn.addEventListener("click", function () {
+    var text = outputText.textContent;
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(function () {
+      copyBtn.textContent = "Copied!";
+      setTimeout(function () { copyBtn.textContent = "Copy"; }, 1500);
+    });
+  });
+
+  // ── Theme ───────────────────────────────────────────────────────
+  function setTheme(dark) {
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    themeToggle.innerHTML = dark ? "&#9788;" : "&#9790;";
+    localStorage.setItem("theme", dark ? "dark" : "light");
+  }
+
+  themeToggle.addEventListener("click", function () {
+    var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    setTheme(!isDark);
+  });
+
+  // Init theme
+  var saved = localStorage.getItem("theme");
+  if (saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+    setTheme(true);
+  }
+
+  // ── Engine controls visibility ──────────────────────────────────
+  engineSelect.addEventListener("change", function () {
+    var isLLM = engineSelect.value === "llm";
+    llmControls.forEach(function (el) { el.style.display = isLLM ? "flex" : "none"; });
+    triggerTranslate();
+  });
+
+  toneSelect.addEventListener("change", function () { triggerTranslate(); });
+  genderSelect.addEventListener("change", function () { triggerTranslate(); });
+
+  // ── Char count ──────────────────────────────────────────────────
+  function updateCharCount() {
+    var len = sourceText.value.length;
+    charCount.textContent = len.toLocaleString() + " character" + (len !== 1 ? "s" : "");
+    clearBtn.classList.toggle("visible", len > 0);
+  }
+
+  // ── Translate ───────────────────────────────────────────────────
+  function triggerTranslate() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(doTranslate, DEBOUNCE_MS);
+  }
+
+  async function doTranslate() {
+    var text = sourceText.value.trim();
+    if (!text) {
+      outputText.textContent = "";
+      outputText.classList.remove("loading");
+      metaInfo.innerHTML = "";
+      return;
+    }
+
+    // Abort previous in-flight request
+    if (abortCtrl) abortCtrl.abort();
+    abortCtrl = new AbortController();
+
+    outputText.textContent = "Translating...";
+    outputText.classList.add("loading");
+    metaInfo.innerHTML = "";
+
+    var body = {
+      text: text,
+      target_language: targetLangSel.value,
+      engine: engineSelect.value,
+    };
+    if (sourceLangSel.value) body.source_language = sourceLangSel.value;
+    if (engineSelect.value === "llm") {
+      if (toneSelect.value) body.tone = toneSelect.value;
+      if (genderSelect.value) body.gender = genderSelect.value;
+    }
+
+    try {
+      var resp = await fetch("/api/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: abortCtrl.signal,
+      });
+
+      if (!resp.ok) {
+        var err = await resp.text();
+        outputText.textContent = "Error: " + err;
+        outputText.classList.remove("loading");
+        return;
+      }
+
+      var data = await resp.json();
+      outputText.textContent = data.text;
+      outputText.classList.remove("loading");
+
+      // Update source dropdown if language was auto-detected
+      if (data.detected_language && !sourceLangSel.value) {
+        // Show detected language in the dropdown hint but keep "Detect" selected
+      }
+
+      // Meta info
+      var parts = [];
+      var badgeClass = data.engine_used === "llm" ? "llm" : "nmt";
+      var badgeLabel = data.engine_used === "llm" ? "LLM" : "NMT";
+      parts.push('<span class="engine-badge ' + badgeClass + '">' + badgeLabel + "</span>");
+
+      if (data.detected_language) {
+        // Find the language name from our list
+        var detectedName = data.detected_language;
+        for (var i = 0; i < LANGUAGES.length; i++) {
+          if (LANGUAGES[i].code === data.detected_language) {
+            detectedName = LANGUAGES[i].name;
+            break;
+          }
+        }
+        parts.push("Detected: " + detectedName + " (" + (data.detected_score * 100).toFixed(0) + "%)");
+      }
+
+      if (data.source_characters != null) {
+        parts.push(data.source_characters + " chars");
+      }
+
+      if (data.instruction_tokens != null) {
+        parts.push(
+          "tokens: " + data.source_tokens + " in / " +
+          data.target_tokens + " out / " +
+          data.instruction_tokens + " sys"
+        );
+      }
+
+      metaInfo.innerHTML = parts.join(" &middot; ");
+
+    } catch (e) {
+      if (e.name === "AbortError") return;
+      outputText.textContent = "Connection error";
+      outputText.classList.remove("loading");
+    }
+  }
+
+  // ── Input listeners ─────────────────────────────────────────────
+  sourceText.addEventListener("input", function () {
+    updateCharCount();
+    triggerTranslate();
+  });
+
+  // Init
+  updateCharCount();
+})();
+</script>
+</body>
+</html>
